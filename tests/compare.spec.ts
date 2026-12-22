@@ -19,7 +19,8 @@ async function setup(page: Page) {
       },
       send: (json: string) => {
         const event = JSON.parse(json);
-        if (event.type === "session.close") emit({ type: "session.closed" });
+        if (event.type === "session.close")
+          emit({ type: "session.closed", usage: { seconds: 60 } });
         if (event.type !== "session.thinking.append") return;
         prompts.push(event.content);
         emit({ type: "session.thinking.appended", delta: "internal" });
@@ -67,6 +68,8 @@ async function setup(page: Page) {
       async setLocalDescription() {}
       async setRemoteDescription() {
         emit({ type: "session.started" });
+        emit({ type: "session.usage.updated", usage: { seconds: 30 } });
+        emit({ type: "session.usage.updated", usage: { seconds: 30 } });
       }
       close() {}
     }
@@ -83,7 +86,7 @@ async function setup(page: Page) {
     snapshots.push(question);
     return route.fulfill({
       contentType: "application/x-ndjson",
-      body: '{"delta":"Blue mug."}\n{"done":true}\n',
+      body: '{"delta":"Blue mug."}\n{"done":true,"costUsd":0.00021}\n',
     });
   });
   await page.goto("/compare");
@@ -108,6 +111,9 @@ test("paired questions, prompt isolation, immediate completion, grading and rese
   await expect(run(page)).toBeEnabled();
   expect(await prompts(page)).toEqual([]);
   expect(snapshots).toEqual([]);
+  const cost = page.getByLabel("Estimated API cost");
+  await expect(cost).toContainText("Live $0.025");
+  await expect(cost).toContainText("Snapshots $0.00");
   await run(page).dblclick();
   const live = page.getByRole("article", { name: "GPT-Live 1.2" });
   await expect(live.getByText("Red", { exact: true })).toBeVisible();
@@ -115,6 +121,7 @@ test("paired questions, prompt isolation, immediate completion, grading and rese
   await expect(page.getByText("Blue mug.")).toBeVisible();
   await expect(page.getByText(/1 paired trial/)).toBeVisible();
   expect(snapshots).toEqual(["What am I holding?"]);
+  await expect(cost).toContainText("Snapshots $0.00021");
   const questions = await prompts(page);
   expect(questions).toHaveLength(1);
   expect(questions[0]).toContain(JSON.stringify(snapshots[0]));
@@ -146,6 +153,13 @@ test("paired questions, prompt isolation, immediate completion, grading and rese
   await page.getByText("Clear all").click();
   await expect(page.getByText(/0 paired trials/)).toBeVisible();
   await expect(page.getByText("Blue mug.")).toHaveCount(0);
+  await expect(cost).toContainText("Snapshots $0.00063");
+  await expect(cost).toContainText("Live $0.05");
+  const frozen = await cost.locator("strong").innerText();
+  await cost.locator("summary").click();
+  await expect(cost.getByText(/15 seconds of voice charges/)).toBeVisible();
+  await page.waitForTimeout(1100);
+  await expect(cost.locator("strong")).toHaveText(frozen);
 });
 
 test("mobile results handle quota failure and ignore late replies after stop", async ({
@@ -168,6 +182,8 @@ test("mobile results handle quota failure and ignore late replies after stop", a
     path: info.outputPath("mobile.png"),
     fullPage: true,
   });
+  await page.getByTitle("Show cost breakdown").click();
+  await expect(page.getByText(/15 seconds of voice charges/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
@@ -175,14 +191,17 @@ test("mobile results handle quota failure and ignore late replies after stop", a
     await new Promise((resolve) => setTimeout(resolve, 300));
     await route.fulfill({
       contentType: "application/x-ndjson",
-      body: '{"delta":"Late answer"}\n{"done":true}\n',
+      body: '{"delta":"Late answer"}\n{"done":true,"costUsd":0.00021}\n',
     });
   });
   await run(page).click();
   await page.getByText("Stop", { exact: true }).click();
   await page.waitForTimeout(600);
-  await expect(page.getByText("Interrupted")).toHaveCount(2);
+  await expect(page.getByText("Interrupted", { exact: true })).toHaveCount(2);
   await expect(page.getByText("Late answer")).toHaveCount(0);
+  await expect(page.getByLabel("Estimated API cost")).toContainText(
+    "Snapshots $0.00",
+  );
   await expect(page.getByText(/0 paired trials/)).toBeVisible();
   expect(
     await page.evaluate(() => document.querySelector("video")!.srcObject),

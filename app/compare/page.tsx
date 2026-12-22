@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { CameraCost, CostSummary } from "@/app/cost";
+import { addCharge, initialCost } from "@/lib/cost";
+import { useEffect, useReducer, useRef, useState } from "react";
 import {
   ArrowLeft,
   Box,
@@ -114,12 +116,14 @@ function lead(trial: Trial, key: "firstMs" | "completeMs") {
 export default function Compare() {
   const [question, setQuestion] = useState(presets[0].question);
   const [status, setStatus] = useState<Status>("Camera off");
+  const [cost, charge] = useReducer(addCharge, initialCost);
   const [notice, setNotice] = useState("");
   const [trials, setTrials] = useState<Trial[]>([]);
   const video = useRef<HTMLVideoElement>(null);
   const bench = useRef<Benchmark | null>(null);
   useEffect(() => {
     const instance = new Benchmark(video.current!, {
+      charge,
       status: setStatus,
       notice: setNotice,
       update: (trial, newTrial) =>
@@ -193,6 +197,7 @@ export default function Compare() {
                   </button>
                 </div>
               )}
+              {!off && <CameraCost cost={cost} />}
               <div className="hud">
                 <span
                   className={"badge" + (off ? "" : " active")}
@@ -310,6 +315,7 @@ export default function Compare() {
                 "Incomplete trial excluded from medians."
               )}
             </div>
+            <CostSummary cost={cost} compare />
             <div className="panel stats">
               <div className="row">
                 <ChartNoAxesColumn size={19} />

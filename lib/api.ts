@@ -65,7 +65,7 @@ export async function streamAnswer(
   body: string,
   signal: AbortSignal,
   delta: (text: string) => void,
-) {
+): Promise<number | undefined> {
   const res = await request("compare", body, signal);
   if (!res.body) throw Error();
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -78,7 +78,7 @@ export async function streamAnswer(
       pending = lines.pop()!;
       for (const line of lines) {
         const event = JSON.parse(line);
-        if (event.done === true) return;
+        if (event.done === true) return event.costUsd;
         if (typeof event.delta !== "string") throw Error("Incomplete answer");
         delta(event.delta);
       }

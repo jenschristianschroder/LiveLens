@@ -1,6 +1,8 @@
+import { LiveMeter, type ChargeSink } from "./cost";
 import { post, terminal } from "./api";
 
 type Callbacks = {
+  charge: ChargeSink;
   ready: () => void;
   delta: (text: string, start: number, end: number) => void;
   fallback: (reason: string) => void;
@@ -18,6 +20,7 @@ export function connectLive(
   let peer: RTCPeerConnection | undefined, channel: RTCDataChannel | undefined;
   let context: AudioContext | undefined, silent: MediaStreamTrack | undefined;
   let video: RTCRtpTransceiver | undefined;
+  let meter: LiveMeter | undefined, costTimer: number | undefined;
   let statsTimer: number,
     flowing = false,
     attached = false;
@@ -31,6 +34,8 @@ export function connectLive(
     controller.abort();
     clearTimeout(deadline);
     clearTimeout(statsTimer);
+    clearInterval(costTimer);
+    meter?.stop();
     void video?.sender.replaceTrack(null).catch(() => {});
     silent?.stop();
     void context?.close().catch(() => {});
@@ -38,7 +43,9 @@ export function connectLive(
       const timeout = window.setTimeout(() => peer?.close(), 1200);
       channel.onmessage = (event) => {
         try {
-          if (JSON.parse(event.data).type === "session.closed") {
+          const receipt = JSON.parse(event.data);
+          if (receipt.type === "session.closed") {
+            meter?.update(receipt.usage?.seconds, true);
             clearTimeout(timeout);
             peer?.close();
           }
@@ -70,6 +77,7 @@ export function connectLive(
       ) {
         clearTimeout(deadline);
         flowing = true;
+        meter?.video();
         cb.ready();
       } else statsTimer = window.setTimeout(waitForVideo, 75);
     } catch {
@@ -106,7 +114,15 @@ export function connectLive(
       if (signal.aborted) return;
       try {
         const event = JSON.parse(data);
+        if (
+          event.type === "session.usage.updated" ||
+          event.type === "session.closed"
+        ) {
+          meter?.update(event.usage?.seconds, event.type === "session.closed");
+        }
         if (event.type === "session.started" && !attached) {
+          meter?.start();
+          costTimer = window.setInterval(() => meter?.update(), 1000);
           attached = true;
           if (video?.currentDirection !== "sendonly")
             return fallback("Live did not accept video.");
@@ -143,8 +159,9 @@ export function connectLive(
       JSON.stringify({ sdp: peer.localDescription!.sdp, compare }),
       signal,
     );
-    if (!signal.aborted)
-      await peer.setRemoteDescription({ type: "answer", sdp: answer.sdp });
+    if (signal.aborted) return;
+    meter = new LiveMeter(cb.charge);
+    await peer.setRemoteDescription({ type: "answer", sdp: answer.sdp });
   }
 
   void open().catch((e) => {

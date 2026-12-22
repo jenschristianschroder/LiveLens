@@ -50,6 +50,17 @@ Never put credentials in plain variables or `NEXT_PUBLIC_*`. Paid routes are dis
 4. Apply “What colour is the mug?” without restarting the camera. Earlier observations stay under their original focus.
 5. Press **Stop** and verify the camera indicator turns off. Clear observations or reload to remove the text.
 
+## Estimated API cost
+
+Both modes show a running USD estimate. Expand **Estimated cost** for the calculation. Watch mode separates Live, sampled checks and deeper reviews. Speed test separates the continuous Live connection from individual mini snapshots. The total covers this page visit across questions, camera restarts and cleared results. Leaving the page or reloading starts a fresh total. No cost data is saved in Neon.
+
+- [GPT-Live 1.2](https://developers.openai.com/api/docs/guides/voice-latency-cost?api=live#webrtc-initialization-charges) costs $0.05 per active minute plus $0.02 per minute of video. Each successful WebRTC session creation incurs an initial 15 seconds of voice charges ($0.0125), credited against that session’s active time. The estimate uses elapsed time, cumulative provider seconds and the final receipt when available. Video time runs from confirmed outbound frames until disconnect. Keeping the camera connected between trials costs money. One minute of continuous Live video costs about $0.07.
+- [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) uses $0.75 per million input tokens, $0.075 per million cached input tokens and $4.50 per million output tokens. Every completed snapshot or sampled check counts, including unchanged scenes.
+- [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) uses $8, $0.40 and $40 respectively. Above 272,000 input tokens these become $16, $0.80 and $60. [Cache writes](https://developers.openai.com/api/docs/guides/prompt-caching) cost 1.25 times the input rate for 30 minutes and 2.5 times for 12 hours. Unspecified write lifetimes use the 30-minute rate.
+- The server prices reported Responses usage, including image and reasoning tokens, and returns only the estimated amount alongside the answer. Missing or invalid usage marks the total partial. Cancelled or failed work may incur charges that the app cannot see. Account discounts, service tier premiums, taxes and hosting are excluded. Check the OpenAI billing dashboard for actual charges.
+
+[Standard pricing](https://developers.openai.com/api/docs/pricing/) checked 2026-12-22. Update Live rates in `lib/cost.ts` and Responses rates in `lib/server/pricing.ts` if pricing changes.
+
 ## Comparing model speed
 
 Open **Speed test** or go to [the local comparison page](http://localhost:3000/compare). This mode spends credits on both live video and a direct image request for each trial. The camera streams while connected. No questions are scheduled automatically.

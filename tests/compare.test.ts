@@ -66,7 +66,13 @@ test("provider stream exposes only answer deltas and the terminal marker", async
     { type: "response.reasoning_text.delta", delta: "private" },
     { type: "response.output_text.delta", delta: "Café" },
     { type: "response.output_text.delta", delta: "." },
-    { type: "response.completed", response: { input: "private" } },
+    {
+      type: "response.completed",
+      response: {
+        input: "private",
+        usage: { input_tokens: 1000, output_tokens: 20 },
+      },
+    },
   ];
   const data = events
     .map(
@@ -109,12 +115,12 @@ test("provider stream exposes only answer deltas and the terminal marker", async
   assert.match(out.headers.get("cache-control")!, /no-store/);
   assert.equal(
     await out.text(),
-    '{"delta":"Café"}\n{"delta":"."}\n{"done":true}\n',
+    '{"delta":"Café"}\n{"delta":"."}\n{"done":true,"costUsd":0.00084}\n',
   );
 });
 
 test("client emits partial text immediately, handles split lines and rejects truncated or failed streams", async (t) => {
-  let end = '{"done":true}\n';
+  let end = '{"done":true,"costUsd":0.00084}\n';
   let received = "";
   t.mock.method(
     globalThis,
@@ -140,7 +146,7 @@ test("client emits partial text immediately, handles split lines and rejects tru
     streamAnswer("{}", signal, (delta) => {
       received += delta;
     });
-  await read();
+  assert.equal(await read(), 0.00084);
   for (end of ["", '{"error":true}\n']) {
     received = "";
     await assert.rejects(read());

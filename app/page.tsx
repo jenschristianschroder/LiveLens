@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { CameraCost, CostSummary } from "@/app/cost";
+import { addCharge, initialCost } from "@/lib/cost";
+import { useEffect, useReducer, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -103,6 +105,7 @@ export default function Home() {
   const [elapsed, setElapsed] = useState(0);
   const [checked, setChecked] = useState(0);
   const [buffered, setBuffered] = useState(false);
+  const [cost, charge] = useReducer(addCharge, initialCost);
   const [notice, setNotice] = useState("");
   const [partial, setPartial] = useState("");
   const [canCheck, setCanCheck] = useState(false);
@@ -119,6 +122,7 @@ export default function Home() {
 
   useEffect(() => {
     const instance = new Camera(video.current!, {
+      charge,
       status: setStatus,
       elapsed: setElapsed,
       checked: setChecked,
@@ -241,6 +245,7 @@ export default function Home() {
                   {duration(elapsed)}
                 </span>
               </div>
+              {active && <CameraCost cost={cost} />}
               <div className="corners" aria-hidden="true">
                 <i />
                 <i />
@@ -302,6 +307,7 @@ export default function Home() {
                 </div>
               </dl>
             </section>
+            <CostSummary cost={cost} />
             <div className="controls">
               <div className="focus">
                 <div className="row">

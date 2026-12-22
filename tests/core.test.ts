@@ -149,6 +149,7 @@ test("provider contracts keep storage off and separate spoken, sampled and deep 
           transport: { sdp: "answer" },
         });
       return Response.json({
+        usage: { input_tokens: 1000, output_tokens: 20 },
         output: [
           { type: "reasoning" },
           {
@@ -168,8 +169,14 @@ test("provider contracts keep storage off and separate spoken, sampled and deep 
     sdp: "answer",
     id: "abc",
   });
-  assert.deepEqual(await analyze(input, false, signal), { text: "One cup." });
-  assert.deepEqual(await analyze(input, true, signal), review);
+  assert.deepEqual(await analyze(input, false, signal), {
+    text: "One cup.",
+    costUsd: 0.00084,
+  });
+  assert.deepEqual(await analyze(input, true, signal), {
+    ...review,
+    costUsd: 0.0088,
+  });
   assert.ok(JSON.stringify(requests[0]).includes('"store":false'));
   assert.equal(
     (requests[0].session as { speech_eagerness: string }).speech_eagerness,

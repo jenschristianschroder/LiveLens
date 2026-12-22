@@ -1,3 +1,4 @@
+import type { ChargeSink } from "./cost";
 import { openCamera, cameraError } from "./capture";
 import { RequestError, post, terminal } from "./api";
 import {
@@ -33,6 +34,7 @@ export type Detail = {
   error?: string;
 };
 type UI = {
+  charge: ChargeSink;
   status: (value: Status) => void;
   notice: (value: string) => void;
   elapsed: (ms: number) => void;
@@ -200,8 +202,13 @@ export class Camera {
       try {
         const sent = performance.now();
         const body = encodeFrames(frames, question, last);
-        const result = await post<{ text: string }>("observe", body, signal);
+        const result = await post<{ text: string; costUsd?: number }>(
+          "observe",
+          body,
+          signal,
+        );
         if (signal.aborted) return;
+        this.ui.charge({ source: "mini", usd: result.costUsd });
         failures = 0;
         this.ui.notice("");
         if (Date.now() - frames[1].time < 10000) {
@@ -238,6 +245,7 @@ export class Camera {
       report,
       partial,
       available: this.ui.available,
+      charge: this.ui.charge,
       ready: () => this.ui.status("Live"),
       fail: (m) => this.stop(m),
       fallback: (reason) => {
@@ -272,8 +280,15 @@ export class Camera {
     try {
       const body = encodeFrames(frames, question);
       frames.length = 0;
-      const result = await post<Review>("deep", body, signal);
-      if (!signal.aborted) this.ui.detail({ ...info, result });
+      const result = await post<Review & { costUsd?: number }>(
+        "deep",
+        body,
+        signal,
+      );
+      if (!signal.aborted) {
+        this.ui.charge({ source: "astra", usd: result.costUsd });
+        this.ui.detail({ ...info, result });
+      }
     } catch (e) {
       if (!signal.aborted)
         this.ui.detail({

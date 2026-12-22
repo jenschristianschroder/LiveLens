@@ -70,6 +70,7 @@ for (const mobile of [false, true]) {
         calls++;
         await route.fulfill({
           json: {
+            costUsd: 0.00042,
             text: question.includes("colour")
               ? "The mug is blue."
               : reports.shift() || "No change",
@@ -92,6 +93,7 @@ for (const mobile of [false, true]) {
         await pending.promise;
         await route.fulfill({
           json: {
+            costUsd: 0.012,
             answer: "A mug appeared beside a notebook.",
             evidence: [{ offset: 0, text: "Notebook on the desk." }],
             uncertainty: "Handle partially hidden.",
@@ -124,6 +126,8 @@ for (const mobile of [false, true]) {
         page.getByText("There is a notebook.", { exact: true }),
       ).toBeVisible();
       console.log("First fixture report ms", Date.now() - start);
+      const cost = page.getByLabel("Estimated API cost");
+      await expect(cost.locator("strong")).toHaveText("$0.00042");
       await expect(page.getByText("Median · 1")).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Check now" }),
@@ -150,6 +154,11 @@ for (const mobile of [false, true]) {
       pending.resolve();
       await expect(page.locator(".review")).toContainText("A mug appeared");
       await expect(page.locator(".review")).toContainText("object");
+      await expect(cost).toContainText("Reviews $0.01200");
+      await expect(cost).toContainText("Live $0.00");
+      await expect(cost.locator("strong")).toHaveText(
+        "$" + (calls * 0.00042 + 0.012).toFixed(5),
+      );
       await page.screenshot({
         fullPage: true,
         path: info.outputPath("active.png"),
@@ -167,6 +176,9 @@ for (const mobile of [false, true]) {
       await expect(page.locator(".report")).toHaveCount(4);
       await page.getByLabel("Clear observations").click();
       await expect(page.locator(".report")).toHaveCount(0);
+      await expect(cost.locator("strong")).toHaveText(
+        "$" + (before * 0.00042 + 0.012).toFixed(5),
+      );
       await textbox.fill(" ");
       await textbox.press("Enter");
       await expect(textbox).toHaveValue(DEFAULT_FOCUS);

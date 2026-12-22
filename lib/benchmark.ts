@@ -1,3 +1,4 @@
+import type { ChargeSink } from "./cost";
 import { RequestError, streamAnswer } from "./api";
 import { cameraError, openCamera } from "./capture";
 import { connectLive } from "./transport";
@@ -56,6 +57,7 @@ function snapshot(video: HTMLVideoElement) {
 }
 
 type UI = {
+  charge: ChargeSink;
   status: (value: Status) => void;
   notice: (reason: string) => void;
   update: (trial: Trial, newTrial: boolean) => void;
@@ -105,6 +107,7 @@ export class Benchmark {
       this.live = connectLive(
         stream.getVideoTracks()[0],
         {
+          charge: this.ui.charge,
           ready: () => {
             this.ready = true;
             this.ui.status("Ready");
@@ -162,13 +165,14 @@ export class Benchmark {
         question: trial.question,
         image: snapshot(this.video),
       });
-      await streamAnswer(body, signal, (text) => {
+      const costUsd = await streamAnswer(body, signal, (text) => {
         if (this.trial !== trial) return;
         this.append(trial.mini, text);
       });
       if (this.trial !== trial) return;
       if (!trial.mini.text.trim()) throw Error();
       trial.mini.completeMs = performance.now() - this.started;
+      this.ui.charge({ source: "mini", usd: costUsd });
     } catch (error) {
       if (this.trial !== trial) return;
       trial.mini.error =
