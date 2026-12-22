@@ -982,3 +982,31 @@ dialog p {
     transform: translateX(-50%);
   }
 }
+@media (max-width: 470px) {
+  header .modes {
+    gap: 5px;
+  }
+  .modes .speed-link {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .modes .speed-link svg {
+    display: none;
+  }
+}
+@media (max-width: 378px) {
+  header .brand {
+    font-size: 18px;
+    gap: 4px;
+  }
+  header .brand svg {
+    width: 26px;
+    height: 26px;
+  }
+  .modes .speed-link {
+    padding: 8px 6px;
+  }
+  .modes .help {
+    padding-left: 0;
+  }
+}

@@ -6,6 +6,7 @@ export default defineConfig([
   ...typescript,
   globalIgnores([
     ".next/**",
+    "public/scanner-runtime/**",
     "test-results/**",
     "playwright-report/**",
     "next-env.d.ts",

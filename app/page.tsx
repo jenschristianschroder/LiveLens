@@ -12,6 +12,7 @@ import {
   Focus,
   Footprints,
   Gauge,
+  ScanLine,
   Zap,
   LoaderCircle,
   LockKeyhole,
@@ -152,7 +153,15 @@ export default function Home() {
             <Mark />
             {APP_NAME}
           </div>
-          <nav className="row">
+          <nav className="row modes">
+            <Link
+              className="speed-link"
+              href="/scanner"
+              prefetch={false}
+              onClick={() => camera.current?.stop()}
+            >
+              <ScanLine size={17} /> Scanner
+            </Link>
             <Link
               className="speed-link"
               href="/compare"

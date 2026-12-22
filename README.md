@@ -2,9 +2,20 @@
 
 Tell it what to watch for. The camera watches a scene, reports changes under the current focus and can review up to ten seconds of recent frames on request. The display name lives in `lib/common.ts`.
 
+## Fullscreen scanner
+
+Choose **Scanner** from either mode or visit `/scanner`. Press **Start scanner** and allow camera access. The video fills the viewport, and the app requests browser fullscreen for the entire display where supported. The expand button toggles it. On devices without the Fullscreen API the browser may keep its own controls visible. The scanner uses the rear camera by default and offers a switch when multiple cameras are available.
+
+- Cyan brackets follow detected objects. Labels show class and model confidence. The settings button changes the minimum score and toggles the sweep. The default is 45%. A lower setting can pick up more objects and more false positives.
+- The display shows the visible object count, elapsed time, latest capture-to-result latency in milliseconds and scan frequency in Hz where space permits. Scanning is independent of the camera refresh rate and uses at most one frame in flight. A short hold reduces flicker. Moving objects can lag behind the picture.
+- Video stays in the browser. Scanner uses no microphone, uploads, OpenAI calls or database operations. **Stop**, leaving the page, hiding the tab, losing the camera or reaching five minutes releases the stream and terminates the worker. Restart explicitly to scan again.
+- The [MediaPipe object detector](https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector) recognizes 80 common COCO categories. It can miss, mislabel or merge objects. It doesn't identify individuals or read text. Use a current browser with camera access, WebAssembly and WebGL support. Performance varies with hardware, lighting and framing.
+
+The checked-in [EfficientDet-Lite0 float16 model](https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite) has SHA-256 `4b59100025bea1235a84c1038879a6cccc9f6c49f5e41144e91e74d99e780993`. See [model attribution](public/efficientdet-NOTICE.txt). The npm dev and build scripts stage the pinned MediaPipe runtime and its license notices in `public/scanner-runtime`. The worker fetches its model and engine from this deployment only after camera start. The first run downloads roughly 21 MB before compression.
+
 ## Local setup
 
-Use Node.js 22 or 24, npm, a recent browser and an OpenAI project with access to the models below. Real sessions cost API credits.
+Use Node.js 22 or 24, npm and a recent browser. To run just the scanner locally, run `npm ci`, then `npm run dev -- --hostname 127.0.0.1` and visit [the scanner](http://localhost:3000/scanner). Watch mode and Speed test also require Neon and an OpenAI project with access to the models below. Real OpenAI sessions cost API credits.
 
 1. Prepare Neon as described below. An existing migrated database can be reused.
 2. Run `npm ci` and `cp .env.example .env.local`.
@@ -112,3 +123,6 @@ npm run test:browser
 ```
 
 Set `CHROMIUM_PATH` to use an installed Chromium binary instead of downloading one. Playwright starts the production build on loopback port 3100 with test-only credentials and no provider keys. Browser tests use a synthetic camera and simulated provider replies. The separate silence proof checks the generated audio and actual browser SDP offer. The phone test uses a narrow Chromium viewport. These tests do not establish end-to-end OpenAI connectivity, answer accuracy, physical phone compatibility or paid-model latency. Run the desk demo on a protected preview with real credentials before presenting it.
+
+
+The scanner browser tests load the real WebAssembly detector on a synthetic video stream. To include a recognition test with [Google’s two-cat, two-dog sample](https://storage.googleapis.com/mediapipe-assets/cats_and_dogs.jpg), save the sample outside the app and set `SCANNER_FIXTURE` to its absolute path for `npm run test:browser`. The test checks the labels in landscape, the confidence control, and which objects remain visible after a portrait crop.
