@@ -29,8 +29,6 @@ jobs:
       - name: Deploy with server runtime secrets
         env:
           VERCEL_TELEMETRY_DISABLED: "1"
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -38,11 +36,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_TOKEN OPENAI_API_KEY DATABASE_URL DEMO_PASSWORD; do
+          missing=0
+          for name in VERCEL_TOKEN OPENAI_API_KEY DATABASE_URL DEMO_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing GitHub setting $name"
-              exit 1
+              echo "::error::Missing GitHub Actions secret $name"
+              missing=1
             fi
           done
-          vercel deploy --yes --environment preview --force \
+          if (( missing )); then exit 1; fi
+          vercel deploy --scope jcschrod --project livelens --yes --environment preview --force \
             --env OPENAI_API_KEY --env DATABASE_URL --env DEMO_PASSWORD
