@@ -1,8 +1,13 @@
 import { neon } from "@neondatabase/serverless";
 import { NextResponse, type NextRequest } from "next/server";
 import { access, sessionId } from "./access";
-import { liveInput, visionInput, readBody } from "./validation";
-import { connect, analyze, ApiError } from "./provider";
+import {
+  comparisonInput,
+  liveInput,
+  visionInput,
+  readBody,
+} from "./validation";
+import { connect, analyze, directAnswer, ApiError } from "./provider";
 
 const caps = { live: 6, observe: 22, deep: 3 };
 type Operation = keyof typeof caps;
@@ -25,7 +30,7 @@ async function allowance(id: string, op: Operation) {
   }
 }
 
-export function endpoint(op: Operation) {
+export function endpoint(op: Operation | "compare") {
   return async function POST(req: NextRequest) {
     try {
       const permission = access(req);
@@ -53,13 +58,16 @@ export function endpoint(op: Operation) {
           "Ask the owner to set OPENAI_API_KEY and DATABASE_URL on the server.",
         );
       const work = await prepare(req, op);
-      if (!(await allowance(id, op)))
+      // Direct snapshots share the existing per-session and global sampling budget.
+      if (!(await allowance(id, op === "compare" ? "observe" : op)))
         throw new ApiError(
           429,
           "quota",
           "Demo limit reached. Try again next minute.",
         );
-      return NextResponse.json(await work(), {
+      const result = await work();
+      if (result instanceof Response) return result;
+      return NextResponse.json(result, {
         headers: { "Cache-Control": "no-store" },
       });
     } catch (error) {
@@ -79,12 +87,19 @@ export function endpoint(op: Operation) {
   };
 }
 
-async function prepare(req: NextRequest, op: Operation) {
+async function prepare(req: NextRequest, op: Operation | "compare") {
   try {
-    const input = await readBody(req, op === "live" ? 65_000 : undefined);
+    const input = await readBody(
+      req,
+      op === "live" ? 65_000 : op === "compare" ? 810_000 : undefined,
+    );
     if (op === "live") {
-      const { sdp } = liveInput.parse(input);
-      return () => connect(sdp, req.signal);
+      const { sdp, compare } = liveInput.parse(input);
+      return () => connect(sdp, req.signal, compare);
+    }
+    if (op === "compare") {
+      const { question, image } = comparisonInput.parse(input);
+      return () => directAnswer(question, image, req.signal);
     }
     const data = visionInput(op === "deep").parse(input);
     return () => analyze(data, op === "deep", req.signal);

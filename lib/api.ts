@@ -9,11 +9,11 @@ export class RequestError extends Error {
   }
 }
 
-export async function post<T>(
+async function request(
   path: string,
   body: string,
   signal: AbortSignal,
-): Promise<T> {
+): Promise<Response> {
   try {
     const res = await fetch("/api/" + path, {
       method: "POST",
@@ -29,13 +29,14 @@ export async function post<T>(
         "auth",
         "Access denied. Reload the page and sign in.",
       );
-    const json = await res.json();
-    if (!res.ok)
+    if (!res.ok) {
+      const json = await res.json();
       throw new RequestError(
         json.code || "temporary",
         json.error || "Analysis failed. Try again.",
       );
-    return json;
+    }
+    return res;
   } catch (e) {
     if (e instanceof RequestError) throw e;
     throw new RequestError(
@@ -50,4 +51,39 @@ export function terminal(e: unknown) {
     e instanceof RequestError &&
     ["quota", "auth", "config", "invalid"].includes(e.code)
   );
+}
+
+export async function post<T>(
+  path: string,
+  body: string,
+  signal: AbortSignal,
+): Promise<T> {
+  return (await request(path, body, signal)).json();
+}
+
+export async function streamAnswer(
+  body: string,
+  signal: AbortSignal,
+  delta: (text: string) => void,
+) {
+  const res = await request("compare", body, signal);
+  if (!res.body) throw Error();
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) throw Error("Missing completion");
+      const lines = (pending + chunk.value).split("\n");
+      pending = lines.pop()!;
+      for (const line of lines) {
+        const event = JSON.parse(line);
+        if (event.done === true) return;
+        if (typeof event.delta !== "string") throw Error("Incomplete answer");
+        delta(event.delta);
+      }
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
 }

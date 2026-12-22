@@ -1,3 +1,4 @@
+import { openCamera, cameraError } from "./capture";
 import { RequestError, post, terminal } from "./api";
 import {
   appendFrame,
@@ -80,33 +81,12 @@ export class Camera {
     this.ui.timings({ count: 0 });
     this.ui.elapsed(0);
     this.ui.checked(0);
-    const hidden = () => {
-      if (document.hidden)
-        this.stop("Camera stopped while the tab was hidden.");
-    };
-    document.addEventListener("visibilitychange", hidden, { signal });
-    window.addEventListener("pagehide", () => this.stop(), { signal });
-    window.addEventListener("popstate", () => this.stop(), { signal });
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
-        audio: false,
-      });
-      if (signal.aborted) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
+      const stream = await openCamera(this.video, signal, (reason) =>
+        this.stop(reason),
+      );
+      if (!stream || signal.aborted) return;
       this.stream = stream;
-      stream
-        .getVideoTracks()[0]
-        .addEventListener(
-          "ended",
-          () => this.stop("Camera disconnected. Reconnect and start again."),
-          { signal },
-        );
-      this.video.srcObject = stream;
-      await this.video.play();
-      if (signal.aborted) return;
       this.timings = new MeasurementsLog(performance.now());
       const start = Date.now();
       const canvas = document.createElement("canvas");
@@ -147,12 +127,7 @@ export class Camera {
       snap();
       this.analyze();
     } catch (error) {
-      if (!signal.aborted)
-        this.stop(
-          error instanceof DOMException && error.name === "NotAllowedError"
-            ? "Camera permission denied. Allow camera access in site settings and try again."
-            : "Camera unavailable. Close other camera apps, check your device and try again.",
-        );
+      if (!signal.aborted) this.stop(cameraError(error));
     }
   }
 
@@ -317,9 +292,7 @@ export class Camera {
     if (!this.session) return;
     this.session.abort();
     this.session = undefined;
-    this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = undefined;
-    this.video.srcObject = null;
     this.stopAnalysis?.();
     this.stopAnalysis = undefined;
     this.frames.length = 0;
