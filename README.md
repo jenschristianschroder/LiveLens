@@ -50,7 +50,22 @@ Never put credentials in plain variables or `NEXT_PUBLIC_*`. Paid routes are dis
 4. Apply “What colour is the mug?” without restarting the camera. Earlier observations stay under their original focus.
 5. Press **Stop** and verify the camera indicator turns off. Clear observations or reload to remove the text.
 
-## Testing analysis speed
+## Comparing model speed
+
+Open **Speed test** or go to [the local comparison page](http://localhost:3000/compare). This mode spends credits on both live video and a direct image request for each trial. The camera streams while connected. No questions are scheduled automatically.
+
+1. Choose a simple question like “How many fingers am I holding up?” and start the camera. Wait for **Ready**.
+2. Hold the scene steady, press **Run comparison** and keep still until both answers arrive. Both models are asked for one to three words.
+3. Mark each answer **Correct** or **Wrong** before the next trial. Repeat at least five times with the same question, varying the correct answer between trials. Check the first-text and completion medians alongside the count correct out of rated answers. **Clear all** resets the results.
+4. Press **Stop** to end capture. Results remain in memory until cleared or you leave the page. A hidden tab, track loss or five-minute timeout also stops the camera.
+
+Each trial uses a shared browser start time. **First text** measures arrival of the first nonblank fragment. **Complete** for GPT-Live 1.2 is estimated from terminal punctuation or 450 ms of silence. This can split a slow phrase. Live has no turn IDs, so the app serializes trials, waits another 600 ms after a pair before enabling the next trial and ends the session on a Live timeout. A late or unsolicited reply could still be misattributed. Live stays connected across trials and can use earlier context. It has no automatic fallback in this mode.
+
+GPT-5.4 mini gets a fresh JPEG up to 512 pixels on the longest side at low image detail with reasoning disabled. Its clock includes encoding, upload, the Neon quota check, provider work and streaming through the server until the Responses completion event. Network buffering may deliver several fragments together. The protected `/api/compare` endpoint shares the sampled checks quota. No extra environment settings or migration are required.
+
+The numbers compare user-facing paths. Live setup is excluded and the two views can differ. The summary uses only fully completed pairs for the last submitted question, including incorrect answers. Accuracy depends on manual grading. Timings and answers stay in the page and are never saved to Neon.
+
+## Testing analysis speed in watch mode
 
 Start the camera and wait for **Live**. For a repeatable comparison, keep the same device, connection and focus. Place an object in view and press **Check now** when enabled. Alternate adding and removing it for several trials. Read the duration on each changed report. The speed panel also counts checks that found no change.
 

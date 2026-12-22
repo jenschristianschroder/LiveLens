@@ -825,3 +825,30 @@ dialog p {
     padding-left: 7px;
   }
 }
+.speed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #274ed7;
+  background: #edf2ff;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.speed-link:hover {
+  background: #dfe8ff;
+}
+@media (max-width: 500px) {
+  nav .help span {
+    display: none;
+  }
+  .speed-link {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  nav .help {
+    padding: 10px 0 10px 5px;
+  }
+}

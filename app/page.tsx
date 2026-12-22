@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -147,10 +148,24 @@ export default function Home() {
             <Mark />
             {APP_NAME}
           </div>
-          <button className="help" onClick={() => help.current?.showModal()}>
-            <CircleHelp size={18} />
-            How it works
-          </button>
+          <nav className="row">
+            <Link
+              className="speed-link"
+              href="/compare"
+              prefetch={false}
+              onClick={() => camera.current?.stop()}
+            >
+              <Gauge size={17} /> Speed test
+            </Link>
+            <button
+              aria-label="How it works"
+              className="help"
+              onClick={() => help.current?.showModal()}
+            >
+              <CircleHelp size={18} />
+              <span>How it works</span>
+            </button>
+          </nav>
         </div>
       </header>
       <main className="wrap">

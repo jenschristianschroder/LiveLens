@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LIMIT, MAX_FOCUS } from "../common";
 
 export const liveInput = z.strictObject({
+  compare: z.boolean().optional(),
   sdp: z
     .string()
     .startsWith("v=0")
@@ -24,6 +25,11 @@ const frame = z.strictObject({
       );
     }),
 });
+export const comparisonInput = z.strictObject({
+  question: z.string().trim().min(1).max(MAX_FOCUS),
+  image: frame.shape.image,
+});
+
 export function visionInput(deep: boolean) {
   return z.strictObject({
     question: z.string().trim().min(1).max(MAX_FOCUS),
