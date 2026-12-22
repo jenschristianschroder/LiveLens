@@ -23,19 +23,26 @@ For a fresh project use the `neondb` database. Run these files in order as datab
 
 Only opaque session UUIDs, minute buckets, operations and counts go into the usage table. Buckets expire after 24 hours. An HTTP-only signed cookie identifies the browser. Per minute, each session can open six Live sessions, request 22 sampled checks and run three deep reviews. A shared limit at four times these values also applies. Counts include attempts that reach OpenAI and fail. These limits do not bound total spend or provider-side session length. Configure project budget alerts and restrict access.
 
-### Protected Vercel Preview
+### Protected Vercel Preview from GitHub Actions
 
-The owner controls deployment. Import the repo as Next.js and enable **Deployment Protection → Vercel Authentication** for all previews before adding secrets. Limit secrets to trusted branches. Set the following server variables in the **Preview** environment and create a fresh preview.
+GitHub Actions is the source of the runtime settings. The owner starts [Deploy protected preview](.github/workflows/preview.yml) manually from `main`. Pushes and pull requests do not start this workflow.
 
-| Name | Value |
-| --- | --- |
-| `DATABASE_URL` | Neon Connect → pooled connection string including TLS options |
-| `OPENAI_API_KEY` | Project key with Live and Responses access |
-| `DEMO_PASSWORD` | A long random passphrase for the `demo` account |
+1. Create a Vercel project for this repository using the Next.js preset. Enable **Deployment Protection → Vercel Authentication** for all previews and keep Vercel system variables enabled. Use a runtime that supports 120-second Node functions. Disable automatic Git deployments if you only want previews from this workflow.
+2. In GitHub **Settings → Environments**, create `preview`, restrict deployments to the protected `main` branch and configure required reviewers. Add the settings below there. Repository-level Actions secrets and variables also work, but environment-scoped secrets can be restricted to approved deployments.
+3. Once the workflow is on the default branch, open **Actions → Deploy protected preview → Run workflow**, select `main` and approve the job. Open the resulting preview URL from the deployment step. After Vercel authentication, sign in as `demo` with the configured password.
 
-Keep Vercel system variables enabled. Paid routes are disabled for Vercel production. Use a plan and runtime that support a 120-second Node function. Deployment protection is configured in Vercel. The app additionally checks HTTP Basic credentials, the same-origin request and a signed browser session. Keep request bodies, credentials and model output out of logging, analytics and tracing.
+| GitHub setting | Type | Value |
+| --- | --- | --- |
+| `DATABASE_URL` | Secret | Neon Connect → pooled connection string including TLS options |
+| `OPENAI_API_KEY` | Secret | OpenAI project key with Live and Responses access |
+| `DEMO_PASSWORD` | Secret | Long random passphrase for the demo account |
+| `VERCEL_TOKEN` | Secret | Deployment token scoped to the intended Vercel account or team |
+| `VERCEL_ORG_ID` | Variable | Vercel team ID (`orgId` in a linked project's `.vercel/project.json`) |
+| `VERCEL_PROJECT_ID` | Variable | Vercel project ID (`projectId` in that file) |
 
-GitHub Actions secrets are separate from Vercel. Store any connection string needed by Actions as a repository **secret** named `DATABASE_URL`. No workflow copies credentials to Vercel. Never expose them through plain GitHub variables or `NEXT_PUBLIC_*`.
+Only the deployment step receives the four secrets. It passes the three app values by name as runtime variables to that preview. The token authenticates the CLI. You do not need to enter the app settings again in Vercel. Run the workflow again after rotation. Existing deployments retain their original settings, so retire old previews or revoke old credentials as needed.
+
+Never put credentials in plain variables or `NEXT_PUBLIC_*`. Paid routes are disabled for Vercel production. The app checks HTTP Basic credentials, the same-origin request and a signed browser session. Keep request bodies, credentials and model output out of logging, analytics and tracing.
 
 ## Desk demo
 
