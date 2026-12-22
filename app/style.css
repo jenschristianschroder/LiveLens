@@ -852,3 +852,126 @@ dialog p {
     padding: 10px 0 10px 5px;
   }
 }
+.cost {
+  background: #f8faff;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 22px;
+  font-variant-numeric: tabular-nums;
+}
+.benchmark .cost {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.cost details,
+.benchmark .cost details {
+  margin: 0;
+}
+.cost summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  padding: 14px 0;
+}
+.cost summary::-webkit-details-marker {
+  display: none;
+}
+.cost-title,
+.cost-parts {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.cost-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+.cost-title svg {
+  color: var(--blue);
+}
+.cost-title strong {
+  color: #254edc;
+  font-size: 15px;
+  letter-spacing: -0.3px;
+}
+.cost-parts {
+  font-size: 12px;
+  justify-content: flex-end;
+  gap: 5px 16px;
+  font-weight: 450;
+}
+.cost-parts span {
+  white-space: nowrap;
+}
+.cost-parts b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.cost details[open] .cost-toggle {
+  transform: rotate(180deg);
+}
+.cost p,
+.benchmark .cost p {
+  margin: 0 0 10px;
+  line-height: 1.55;
+}
+.cost a {
+  color: #254edc;
+}
+.cost-warning {
+  color: #894807;
+}
+@media (max-width: 1180px) {
+  .cost {
+    padding: 0 15px;
+  }
+  .cost summary {
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    padding: 12px 0;
+  }
+  .cost-parts {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: flex-start;
+    gap: 4px 14px;
+  }
+}
+@media (max-width: 430px) {
+  .camera .cost-parts {
+    justify-content: space-between;
+  }
+  .camera .cost-parts b {
+    display: block;
+  }
+}
+.camera-cost {
+  display: none;
+}
+@media (max-width: 900px), (max-height: 900px) {
+  .camera-cost {
+    display: flex;
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    font-weight: 550;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    gap: 6px;
+    background: #091025d9;
+    border: 1px solid #ffffff36;
+    color: white;
+    padding: 9px 11px;
+    border-radius: 20px;
+  }
+  .camera-cost:hover {
+    background: #091025;
+  }
+}

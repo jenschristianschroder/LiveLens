@@ -1,3 +1,4 @@
+import type { ChargeSink } from "./cost";
 import { connectLive } from "./transport";
 import { classify } from "./common";
 import { Scene } from "./scene";
@@ -8,6 +9,7 @@ const CHANGE_INTERVAL = 2500;
 const SETTLE_MS = 600;
 
 type Callbacks = {
+  charge: ChargeSink;
   ready: () => void;
   partial: (text: string) => void;
   available: (ready: boolean) => void;
@@ -65,6 +67,7 @@ export function startLive(
     lastEnd = 0,
     flowing = false;
   const transport = connectLive(camera, {
+    charge: cb.charge,
     ready() {
       flowing = true;
       cb.ready();

@@ -1,6 +1,7 @@
 import { EventSourceParserStream } from "eventsource-parser/stream";
 import { z } from "zod";
 import type { Failure, Frame } from "../common";
+import { responseCost } from "./pricing";
 import { review } from "./validation";
 
 export class ApiError extends Error {
@@ -172,15 +173,19 @@ export async function analyze(
       "temporary",
       "No usable answer. Try a clearer view or a shorter question.",
     );
-  if (!deep) return { text: z.string().min(1).max(1500).parse(output) };
+  if (!deep)
+    return {
+      text: z.string().min(1).max(1500).parse(output),
+      ...responseCost("mini", result.usage),
+    };
   const parsed = review.parse(JSON.parse(output));
   if (!parsed.evidence.every((e) => frames.some((f) => f.offset === e.offset)))
     throw Error();
   parsed.evidence.sort((a, b) => a.offset - b.offset);
-  return parsed;
+  return { ...parsed, ...responseCost("astra", result.usage) };
 }
 
-// Stream only text fragments and a terminal status. Never forward provider
+// Stream only text fragments, terminal status and estimated price. Never forward provider
 // events wholesale: they may include reasoning, inputs and request metadata.
 export async function directAnswer(
   question: string,
@@ -243,7 +248,12 @@ export async function directAnswer(
             text += event.delta;
             controller.enqueue(JSON.stringify({ delta: event.delta }) + "\n");
           } else if (event?.type === "response.completed" && text.trim()) {
-            controller.enqueue('{"done":true}\n');
+            controller.enqueue(
+              JSON.stringify({
+                done: true,
+                ...responseCost("mini", event.response?.usage),
+              }) + "\n",
+            );
             controller.terminate();
           } else if (
             [
