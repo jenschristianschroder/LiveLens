@@ -27,7 +27,7 @@ Only opaque session UUIDs, minute buckets, operations and counts go into the usa
 
 GitHub Actions is the source of the runtime settings. The owner starts [Deploy protected preview](.github/workflows/preview.yml) manually from `main`. Pushes and pull requests do not start this workflow.
 
-1. Create a Vercel project for this repository using the Next.js preset. Enable **Deployment Protection → Vercel Authentication** for all previews and keep Vercel system variables enabled. Use a runtime that supports 120-second Node functions. Disable automatic Git deployments if you only want previews from this workflow.
+1. The workflow targets the existing `jcschrod/livelens` Next.js project by name. No Vercel ID variables are required. Keep **Deployment Protection → Vercel Authentication** enabled for all previews and leave Vercel system variables enabled. For another account, change the workflow’s `--scope` and `--project` flags together before deploying.
 2. In GitHub **Settings → Environments**, create `preview`, restrict deployments to the protected `main` branch and configure required reviewers. Add the settings below there. Repository-level Actions secrets and variables also work, but environment-scoped secrets can be restricted to approved deployments.
 3. Once the workflow is on the default branch, open **Actions → Deploy protected preview → Run workflow**, select `main` and approve the job. Open the resulting preview URL from the deployment step. After Vercel authentication, sign in as `demo` with the configured password.
 
@@ -36,9 +36,7 @@ GitHub Actions is the source of the runtime settings. The owner starts [Deploy p
 | `DATABASE_URL` | Secret | Neon Connect → pooled connection string including TLS options |
 | `OPENAI_API_KEY` | Secret | OpenAI project key with Live and Responses access |
 | `DEMO_PASSWORD` | Secret | Long random passphrase for the demo account |
-| `VERCEL_TOKEN` | Secret | Deployment token scoped to the intended Vercel account or team |
-| `VERCEL_ORG_ID` | Variable | Vercel team ID (`orgId` in a linked project's `.vercel/project.json`) |
-| `VERCEL_PROJECT_ID` | Variable | Vercel project ID (`projectId` in that file) |
+| `VERCEL_TOKEN` | Secret | [Deployment token](https://vercel.com/account/tokens) scoped to the `jcschrod` team |
 
 Only the deployment step receives the four secrets. It passes the three app values by name as runtime variables to that preview. The token authenticates the CLI. You do not need to enter the app settings again in Vercel. Run the workflow again after rotation. Existing deployments retain their original settings, so retire old previews or revoke old credentials as needed.
 
