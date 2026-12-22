@@ -45,10 +45,25 @@ Never put credentials in plain variables or `NEXT_PUBLIC_*`. Paid routes are dis
 ## Desk demo
 
 1. Place a notebook on a desk. Choose **Objects**, edit if needed, then press **Apply focus** or Enter. A blank submission restores the default.
-2. Start the camera and wait for an initial report. Add a mug, pause, then remove the notebook. Repeated answers and “No change” should only refresh **Last checked**.
+2. Start the camera and wait for an initial report. Add a mug, pause, then remove the notebook. Repeated answers and “No change” refresh **Last checked** and the timing panel without adding reports.
 3. Press **Look deeper** once. Check the original question, precise window, answer, timestamped evidence and uncertainty. Watch for new live reports while the review runs.
 4. Apply “What colour is the mug?” without restarting the camera. Earlier observations stay under their original focus.
 5. Press **Stop** and verify the camera indicator turns off. Clear observations or reload to remove the text.
+
+## Testing analysis speed
+
+Start the camera and wait for **Live**. For a repeatable comparison, keep the same device, connection and focus. Place an object in view and press **Check now** when enabled. Alternate adding and removing it for several trials. Read the duration on each changed report. The speed panel also counts checks that found no change.
+
+| Measurement | What the browser measures |
+| --- | --- |
+| Startup | Camera playback ready to the first text of the first accepted reply, including session setup. Permission prompts are excluded. |
+| First text | Time from sending the latest check to receiving its first nonblank transcript fragment. Text that could be a duplicate or “No change” is held back from the feed. |
+| Complete | Time from the check to the grouped report. A punctuated answer settles after 220 ms of quiet. Unfinished phrases get 1.1 seconds to continue. |
+| Median | Median completion time and sample count for this focus and analysis mode, including unchanged scenes. |
+
+These durations include network and browser work. They cannot isolate model computation or determine exactly when an object moved. A change occurring between checks adds detection time before a request begins. Live deltas lack turn IDs, so request attribution is approximate. Retried and unmatched replies are excluded from the median. Sampled frames return a complete response, so First text and Complete coincide. Timing data stays in browser memory.
+
+Live requests earlier replies with high speech eagerness. It checks every five seconds from the previous request when idle. A local comparison of 32 × 18 thumbnails can trigger a check after 2.5 seconds if the scene changes and the last answer has settled. Camera movement and lighting changes can trigger early checks. More checks can increase provider usage. **Check now** uses the same Live session. It does not invoke deep review.
 
 ## How it works
 

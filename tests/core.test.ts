@@ -7,6 +7,8 @@ import {
   LIMIT,
   type Capture,
 } from "../lib/common";
+import { MeasurementsLog, formatMs } from "../lib/timing";
+import { sceneChanged } from "../lib/scene";
 import { CheckCycle } from "../lib/live";
 import { readBody, visionInput, liveInput } from "../lib/server/validation";
 import { connect, analyze, ApiError } from "../lib/server/provider";
@@ -169,6 +171,10 @@ test("provider contracts keep storage off and separate spoken, sampled and deep 
   assert.deepEqual(await analyze(input, false, signal), { text: "One cup." });
   assert.deepEqual(await analyze(input, true, signal), review);
   assert.ok(JSON.stringify(requests[0]).includes('"store":false'));
+  assert.equal(
+    (requests[0].session as { speech_eagerness: string }).speech_eagerness,
+    "high",
+  );
   assert.equal(requests[1].store, false);
   assert.equal(requests[1].model, "gpt-5.4-mini");
   assert.equal(requests[2].model, "gpt-6.3-astra");
@@ -190,4 +196,56 @@ test("provider errors never echo raw upstream contents", async (t) => {
       e.code === "quota" &&
       !e.message.includes("private"),
   );
+});
+
+test("timings use first text for startup, median of completed checks, and reset per focus", () => {
+  const series = new MeasurementsLog(100);
+  assert.deepEqual(
+    series.add({ sentAt: 1350, firstAt: 1600, completedAt: 2100 }),
+    {
+      startupMs: 1500,
+      count: 1,
+      medianMs: 750,
+      latest: { firstMs: 250, completeMs: 750 },
+    },
+  );
+  assert.equal(
+    series.add({ sentAt: 6750, firstAt: 7050, completedAt: 8000 }).medianMs,
+    1000,
+  );
+  assert.equal(
+    series.add({ sentAt: 12590, firstAt: 12800, completedAt: 13000 }).medianMs,
+    750,
+  );
+  assert.deepEqual(series.reset(), { startupMs: 1500, count: 0 });
+  assert.equal(
+    series.add({ sentAt: 15650, firstAt: 16000, completedAt: 16000 }).medianMs,
+    350,
+  );
+  assert.equal(formatMs(750), "750 ms");
+  assert.equal(formatMs(1600), "1.60 s");
+});
+
+test("scene checks ignore video noise but notice a new object", () => {
+  const initial = new Uint8ClampedArray(32 * 18 * 4);
+  const updated = initial.slice();
+  updated.fill(10);
+  assert.equal(sceneChanged(initial, updated), false);
+  updated.fill(255, 0, 4 * 5);
+  assert.equal(sceneChanged(initial, updated), false);
+  updated.fill(255, 0, 4 * 25);
+  assert.equal(sceneChanged(initial, updated), true);
+});
+
+test("unmatched replies contribute to startup but do not skew speed samples", () => {
+  const series = new MeasurementsLog(100);
+  const retry = series.add({ firstAt: 6400, completedAt: 6900 });
+  assert.equal(retry.startupMs, 6300);
+  assert.equal(retry.latest, undefined);
+  assert.equal(retry.medianMs, undefined);
+  assert.equal(retry.count, 0);
+  const next = series.add({ sentAt: 8000, firstAt: 8100, completedAt: 8400 });
+  assert.equal(next.startupMs, 6300);
+  assert.equal(next.count, 1);
+  assert.equal(next.medianMs, 400);
 });

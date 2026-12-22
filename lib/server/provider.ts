@@ -76,10 +76,11 @@ export async function connect(sdp: string, signal: AbortSignal) {
     {
       session: {
         model: "gpt-live-1.2",
+        speech_eagerness: "high",
         store: false,
         delegation: { type: "client" },
         instructions:
-          "Silently watch the camera. Wait for typed checks. Reply aloud only to those checks, in one short sentence. Answer the first directly, then report only relevant changes or say exactly 'No change'. Do not delegate. " +
+          "Silently watch the camera. Wait for typed checks. Reply aloud immediately to each check, at a brisk pace. Lead with the answer in one short sentence. Skip introductions. Answer the first directly, then report only relevant changes or say exactly 'No change'. Do not delegate. " +
           safety,
       },
       transport: { type: "webrtc", sdp },

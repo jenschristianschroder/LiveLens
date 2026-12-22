@@ -1,9 +1,17 @@
 import { post, terminal } from "./api";
 import { classify } from "./common";
+import { Scene } from "./scene";
+import type { CheckTimes } from "./timing";
+
+const IDLE_INTERVAL = 5000;
+const CHANGE_INTERVAL = 2500;
+const SETTLE_MS = 600;
 
 type Callbacks = {
   ready: () => void;
-  report: (text: string) => void;
+  partial: (text: string) => void;
+  available: (ready: boolean) => void;
+  report: (text: string, times: CheckTimes) => void;
   fallback: (reason: string) => void;
   fail: (reason: string) => void;
 };
@@ -47,7 +55,19 @@ export function startLive(
   let peer: RTCPeerConnection | undefined, channel: RTCDataChannel | undefined;
   let context: AudioContext | undefined, silent: MediaStreamTrack | undefined;
   let video: RTCRtpTransceiver | undefined;
-  let checkTimer: number, statsTimer: number, flushTimer: number;
+  let checkTimer: number,
+    statsTimer: number,
+    flushTimer: number,
+    settleTimer: number;
+  const scene = new Scene();
+  let sentAt: number | undefined, firstAt: number | undefined;
+  let nextChangeAt = 0,
+    available = false,
+    retried = false;
+  function setAvailable(value: boolean) {
+    available = value;
+    cb.available(value);
+  }
   let pending = "",
     lastEnd = 0,
     flowing = false,
@@ -64,6 +84,10 @@ export function startLive(
     clearTimeout(checkTimer);
     clearTimeout(flushTimer);
     clearTimeout(statsTimer);
+    clearTimeout(settleTimer);
+    cb.partial("");
+    setAvailable(false);
+    scene.clear();
     pending = "";
     void video?.sender.replaceTrack(null).catch(() => {});
     silent?.stop();
@@ -92,22 +116,25 @@ export function startLive(
     cb.fallback(reason);
   }
 
-  function schedule() {
+  function schedule(delay: number) {
     clearTimeout(checkTimer);
-    checkTimer = window.setTimeout(check, 5000);
+    checkTimer = window.setTimeout(check, delay);
   }
 
   function check() {
-    if (signal.aborted) return;
-    if (pending) {
-      schedule();
-      return;
-    }
+    // When speech spans the deadline, flush() reschedules once it settles.
+    if (signal.aborted || pending) return;
     const event = checks.next(question);
     if (!event) return fallback("Live missed two checks.");
     try {
+      setAvailable(false);
+      clearTimeout(settleTimer);
+      scene.markCheck();
+      retried = sentAt !== undefined;
+      sentAt = performance.now();
+      nextChangeAt = sentAt + CHANGE_INTERVAL;
+      schedule(IDLE_INTERVAL);
       channel!.send(JSON.stringify(event));
-      schedule();
     } catch {
       fallback("Live disconnected.");
     }
@@ -116,10 +143,39 @@ export function startLive(
   function flush() {
     const text = pending.trim();
     pending = "";
-    if (!signal.aborted && checks.accept(text)) {
-      cb.report(text);
-      schedule();
+    cb.partial("");
+    if (signal.aborted) return;
+    const now = performance.now();
+    const accepted = checks.accept(text);
+    // Live sends unlabelled deltas, so unmatched and retried replies cannot
+    // safely be attributed to an individual request in the speed metrics.
+    if (accepted && firstAt !== undefined) {
+      cb.report(text, {
+        sentAt: retried ? undefined : sentAt,
+        firstAt,
+        completedAt: now,
+      });
     }
+    const due = (sentAt ?? now) + IDLE_INTERVAL;
+    firstAt = undefined;
+    if (accepted) {
+      sentAt = undefined;
+      clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        if (!signal.aborted && !pending) setAvailable(true);
+      }, SETTLE_MS);
+    }
+    schedule(Math.max(SETTLE_MS, due - now));
+  }
+
+  function checkNow() {
+    if (available && !pending) check();
+  }
+
+  function frame(canvas: HTMLCanvasElement) {
+    if (!flowing || signal.aborted) return;
+    if (scene.changed(canvas) && available && performance.now() >= nextChangeAt)
+      checkNow();
   }
 
   async function waitForVideo() {
@@ -136,7 +192,7 @@ export function startLive(
         flowing = true;
         cb.ready();
         check();
-      } else statsTimer = window.setTimeout(waitForVideo, 200);
+      } else statsTimer = window.setTimeout(waitForVideo, 75);
     } catch {
       fallback("Unable to confirm Live video.");
     }
@@ -185,10 +241,17 @@ export function startLive(
           typeof event.delta === "string"
         ) {
           if (pending && event.start_ms - lastEnd > 1200) flush();
+          if (!pending && !event.delta.trim()) return;
+          firstAt ??= performance.now();
+          setAvailable(false);
           lastEnd = event.end_ms;
           pending += event.delta;
           clearTimeout(flushTimer);
-          flushTimer = window.setTimeout(flush, 1100);
+          cb.partial(pending.trim());
+          // GPT-Live has no turn-complete event. Keep the longer gap for
+          // unfinished phrases, but commit a punctuated answer promptly.
+          const complete = /[.!?。！？]["’”)]?$/u.test(pending.trimEnd());
+          flushTimer = window.setTimeout(flush, complete ? 220 : 1100);
         } else if (
           ["error", "session.error", "session.closed"].includes(event.type)
         ) {
@@ -223,5 +286,5 @@ export function startLive(
       cb.fail(e.message);
     } else fallback("Live unavailable.");
   });
-  return close;
+  return { close, checkNow, frame };
 }
