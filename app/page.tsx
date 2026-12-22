@@ -8,6 +8,8 @@ import {
   Clock3,
   Focus,
   Footprints,
+  Gauge,
+  Zap,
   LoaderCircle,
   LockKeyhole,
   ScanText,
@@ -26,6 +28,7 @@ import {
 } from "@/lib/common";
 import { Camera, type Detail, type Report, type Status } from "@/lib/camera";
 import { Empty, Lens, Mark } from "./art";
+import { type Measurements, formatMs } from "@/lib/timing";
 
 const examples = [
   {
@@ -100,6 +103,9 @@ export default function Home() {
   const [checked, setChecked] = useState(0);
   const [buffered, setBuffered] = useState(false);
   const [notice, setNotice] = useState("");
+  const [partial, setPartial] = useState("");
+  const [canCheck, setCanCheck] = useState(false);
+  const [timings, setTimings] = useState<Measurements>({ count: 0 });
   const [reports, setReports] = useState<Report[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const camera = useRef<Camera | null>(null);
@@ -119,6 +125,9 @@ export default function Home() {
       notice: setNotice,
       report: (item) => setReports((old) => [item, ...old]),
       detail: setDetail,
+      partial: setPartial,
+      available: setCanCheck,
+      timings: setTimings,
     });
     camera.current = instance;
     return () => instance.stop();
@@ -247,6 +256,37 @@ export default function Home() {
                 {notice}
               </p>
             )}
+            <section className="speed" aria-label="Analysis speed">
+              <div className="row">
+                <Gauge size={17} /> Analysis speed
+                <button
+                  disabled={!canCheck}
+                  onClick={() => camera.current?.checkNow()}
+                  title="Ask Live for a check as soon as the previous reply settles"
+                >
+                  <Zap size={14} />
+                  Check now
+                </button>
+              </div>
+              <dl>
+                <div title="From camera ready to the first response">
+                  <dt>Startup</dt>
+                  <dd>{formatMs(timings.startupMs)}</dd>
+                </div>
+                <div title="From the latest completed check request to its first text">
+                  <dt>First text</dt>
+                  <dd>{formatMs(timings.latest?.firstMs)}</dd>
+                </div>
+                <div title="From the request to the completed report, including grouping">
+                  <dt>Complete</dt>
+                  <dd>{formatMs(timings.latest?.completeMs)}</dd>
+                </div>
+                <div title="Median completion time for this focus and mode, including unchanged scenes">
+                  <dt>Median · {timings.count}</dt>
+                  <dd>{formatMs(timings.medianMs)}</dd>
+                </div>
+              </dl>
+            </section>
             <div className="controls">
               <div className="focus">
                 <div className="row">
@@ -306,7 +346,13 @@ export default function Home() {
               {detail && (
                 <ReviewCard detail={detail} close={() => setDetail(null)} />
               )}
-              {!reports.length && !detail && (
+              {partial && (
+                <div className="transcript" aria-hidden="true">
+                  <span>Receiving</span>
+                  <p>{partial}</p>
+                </div>
+              )}
+              {!reports.length && !detail && !partial && (
                 <div className="empty">
                   <Empty />
                   <h3>
@@ -328,7 +374,12 @@ export default function Home() {
                     {reports[i - 1]?.group !== item.group && (
                       <p className="question">{item.question}</p>
                     )}
-                    <time>Reported at {clock(item.time)}</time>
+                    <time>
+                      Reported at {clock(item.time)}
+                      {item.latency && (
+                        <span> · {formatMs(item.latency.completeMs)}</span>
+                      )}
+                    </time>
                     <p>{item.text}</p>
                   </article>
                 ))}
@@ -370,7 +421,18 @@ export default function Home() {
           Reports show when answers arrive. If Live is unavailable, sampled
           frames are checked about every three seconds.
         </p>
-        <h3>3. Look deeper</h3>
+        <h3>3. Measure a check</h3>
+        <p>
+          Change the scene and press Check now when Live is idle. Startup runs
+          from camera readiness to the first text. First text and Complete
+          measure the last check from request to first words and to the grouped
+          answer. Median includes unchanged checks for this focus and mode.
+        </p>
+        <p>
+          These are browser timings, including network delays. Live reply timing
+          is approximate. Sampled frames return the whole answer at once.
+        </p>
+        <h3>4. Look deeper</h3>
         <p>
           Review up to ten seconds of recent frames for additional API credits.
           The camera keeps watching. Check important results yourself, as

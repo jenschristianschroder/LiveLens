@@ -124,6 +124,10 @@ for (const mobile of [false, true]) {
         page.getByText("There is a notebook.", { exact: true }),
       ).toBeVisible();
       console.log("First fixture report ms", Date.now() - start);
+      await expect(page.getByText("Median · 1")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Check now" }),
+      ).toBeDisabled();
       expect(live).toBe(1);
       expect(await audit(page)).toEqual({ audio: [false], tracks: ["live"] });
       const review = page.getByRole("button", { name: "Look deeper" });
@@ -141,6 +145,7 @@ for (const mobile of [false, true]) {
       await expect(
         page.getByText("The mug is blue.", { exact: true }),
       ).toBeVisible();
+      await expect(page.getByText("Median · 1")).toBeVisible();
       expect(live).toBe(2);
       pending.resolve();
       await expect(page.locator(".review")).toContainText("A mug appeared");
@@ -283,7 +288,7 @@ test("five minute deadline requires explicit restart", async ({ page }) => {
   ).toBeDisabled();
 });
 
-test("Live waits for session start, groups speech, ignores internal messages and closes", async ({
+test("Live streams one report, checks on time, and ignores internal messages", async ({
   page,
 }) => {
   await setup(page);
@@ -291,8 +296,35 @@ test("Live waits for session start, groups speech, ignores internal messages and
     route.fulfill({ json: { sdp: "answer", id: "test-id" } }),
   );
   await page.evaluate(() => {
+    // A stationary test scene makes the idle cadence reproducible.
+    const desk = document.createElement("canvas");
+    desk.width = 640;
+    desk.height = 360;
+    const ctx = desk.getContext("2d")!;
+    ctx.fillRect(0, 0, 640, 360);
+    setInterval(() => ctx.fillRect(0, 0, 1, 1), 100);
+    navigator.mediaDevices.getUserMedia = async () => desk.captureStream(10);
     const events: string[] = [];
-    Object.assign(window, { events });
+    const timing = { first: 0, last: 0, visible: 0, complete: 0, next: 0 };
+    Object.assign(window, { events, timing, desk });
+    new MutationObserver(() => {
+      if (
+        !timing.visible &&
+        document.querySelector(".feed")?.textContent?.includes("A ceramic")
+      )
+        timing.visible = performance.now();
+      if (
+        !timing.complete &&
+        document
+          .querySelector(".report")
+          ?.textContent?.includes("A ceramic mug.")
+      )
+        timing.complete = performance.now();
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
     const channel = {
       readyState: "open",
       onmessage: (_: MessageEvent) => {
@@ -302,21 +334,34 @@ test("Live waits for session start, groups speech, ignores internal messages and
         const event = JSON.parse(json);
         events.push(event.type);
         if (event.type === "session.close") emit({ type: "session.closed" });
-        if (event.type === "session.thinking.append") {
-          emit({ type: "session.thinking.appended", delta: "internal" });
+        if (event.type !== "session.thinking.append") return;
+        if (timing.first) {
+          timing.next = performance.now();
           emit({
             type: "session.output_transcript.delta",
-            delta: "A ceramic",
-            start_ms: 0,
-            end_ms: 500,
+            delta: "No change.",
+            start_ms: 5200,
+            end_ms: 5800,
           });
+          return;
+        }
+        emit({ type: "session.thinking.appended", delta: "internal" });
+        timing.first = performance.now();
+        emit({
+          type: "session.output_transcript.delta",
+          delta: "A ceramic",
+          start_ms: 0,
+          end_ms: 500,
+        });
+        setTimeout(() => {
+          timing.last = performance.now();
           emit({
             type: "session.output_transcript.delta",
             delta: " mug.",
             start_ms: 500,
             end_ms: 1000,
           });
-        }
+        }, 400);
       },
     };
     function emit(message: object) {
@@ -362,6 +407,43 @@ test("Live waits for session start, groups speech, ignores internal messages and
   });
   await page.getByText("Start camera", { exact: true }).click();
   await expect(page.getByText("A ceramic mug.", { exact: true })).toBeVisible();
+  await page.waitForFunction(
+    () => (window as unknown as { timing: { next: number } }).timing.next > 0,
+    null,
+    { timeout: 8500 },
+  );
+  const times = await page.evaluate(
+    () => (window as unknown as { timing: Record<string, number> }).timing,
+  );
+  const latency = {
+    firstVisible: Math.round(times.visible - times.first),
+    finalized: Math.round(times.complete - times.last),
+    idleCheck: Math.round(times.next - times.first),
+  };
+  console.log("Live fixture timings (ms)", latency);
+  expect(latency.firstVisible).toBeLessThan(400);
+  expect(latency.finalized).toBeLessThan(750);
+  expect(latency.idleCheck).toBeGreaterThanOrEqual(4900);
+  expect(latency.idleCheck).toBeLessThan(5600);
+  await expect(page.getByText("Median · 2")).toBeVisible();
+  await expect(page.locator(".report")).toHaveCount(1);
+  await expect(page.getByText("No change.", { exact: true })).toHaveCount(0);
+  await page.screenshot({
+    fullPage: true,
+    path: test.info().outputPath("speed.png"),
+  });
+  // A changed scene can bring the next automatic check forward.
+  await page.evaluate(() => {
+    const desk = (window as unknown as { desk: HTMLCanvasElement }).desk;
+    const ctx = desk.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(100, 50, 200, 200);
+  });
+  await expect(page.getByText("Median · 3")).toBeVisible({ timeout: 4000 });
+  const check = page.getByRole("button", { name: "Check now" });
+  await expect(check).toBeEnabled();
+  await check.dblclick();
+  await expect(page.getByText("Median · 4")).toBeVisible();
   await expect(page.locator(".report")).toHaveCount(1);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   expect(
@@ -372,6 +454,9 @@ test("Live waits for session start, groups speech, ignores internal messages and
     "audio",
     "started",
     "video",
+    "session.thinking.append",
+    "session.thinking.append",
+    "session.thinking.append",
     "session.thinking.append",
     "detached",
     "session.close",
