@@ -39,7 +39,7 @@ export function endpoint(op: Operation | "compare") {
         throw new ApiError(
           503,
           "config",
-          "Enable a protected preview and set DEMO_PASSWORD, or run locally in development.",
+          "Ask the owner to configure demo access and set DEMO_PASSWORD on the server.",
         );
       if (
         permission !== "allowed" ||

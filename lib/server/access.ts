@@ -1,14 +1,19 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-// Non-local deployments require a shared credential as well as Preview Protection.
+// Both Vercel targets require the demo password, including production domains
+// that are exempt from the team's preview sign-in screen.
 export function access(req: NextRequest) {
   const host = req.nextUrl.hostname;
   const local =
     !process.env.VERCEL &&
     ["localhost", "127.0.0.1", "[::1]"].includes(host) &&
     process.env.NODE_ENV === "development";
-  if (process.env.VERCEL && process.env.VERCEL_ENV !== "preview")
+  if (
+    process.env.VERCEL &&
+    process.env.VERCEL_ENV !== "preview" &&
+    process.env.VERCEL_ENV !== "production"
+  )
     return "disabled";
   const secret = process.env.DEMO_PASSWORD;
   if (!secret) return local ? "allowed" : "disabled";
