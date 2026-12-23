@@ -7,3 +7,5 @@ next-env.d.ts
 *.tsbuildinfo
 test-results/
 playwright-report/
+
+/public/scanner-runtime/

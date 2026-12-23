@@ -17,6 +17,7 @@ import {
   Trash2,
   Video,
   X,
+  ScanLine,
   Zap,
 } from "lucide-react";
 import { APP_NAME, MAX_FOCUS } from "@/lib/common";
@@ -155,15 +156,25 @@ export default function Compare() {
             <Mark />
             {APP_NAME}
           </div>
-          <Link
-            href="/"
-            prefetch={false}
-            onClick={() => bench.current?.stop()}
-            className="speed-link"
-          >
-            <ArrowLeft size={16} />
-            Watch mode
-          </Link>
+          <nav className="row modes">
+            <Link
+              className="speed-link"
+              href="/scanner"
+              prefetch={false}
+              onClick={() => bench.current?.stop()}
+            >
+              <ScanLine size={17} /> Scanner
+            </Link>
+            <Link
+              href="/"
+              prefetch={false}
+              onClick={() => bench.current?.stop()}
+              className="speed-link"
+            >
+              <ArrowLeft size={16} />
+              Watch mode
+            </Link>
+          </nav>
         </div>
       </header>
       <main className="wrap benchmark" data-active={!off}>
