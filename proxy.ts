@@ -2,7 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { access, cookieName, sessionId, token } from "./lib/server/access";
 
 export function proxy(req: NextRequest) {
-  if (access(req) === "denied") {
+  const permission = access(req);
+  if (permission === "disabled")
+    return new NextResponse("Demo access is not configured.", {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
+  if (permission === "denied") {
     return new NextResponse(
       "Enter the demo credentials provided by the owner.",
       {

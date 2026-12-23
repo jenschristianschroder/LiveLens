@@ -34,13 +34,13 @@ For a fresh project use the `neondb` database. Run these files in order as datab
 
 Only opaque session UUIDs, minute buckets, operations and counts go into the usage table. Buckets expire after 24 hours. An HTTP-only signed cookie identifies the browser. Per minute, each session can open six Live sessions, request 22 sampled checks and run three deep reviews. A shared limit at four times these values also applies. Counts include attempts that reach OpenAI and fail. These limits do not bound total spend or provider-side session length. Configure project budget alerts and restrict access.
 
-### Protected Vercel Preview from GitHub Actions
+### Deploying to Vercel from GitHub Actions
 
-GitHub Actions is the source of the runtime settings. The owner starts [Deploy protected preview](.github/workflows/preview.yml) manually from `main`. Pushes and pull requests do not start this workflow.
+GitHub Actions is the source of the runtime settings. The owner starts [Deploy LiveLens](.github/workflows/preview.yml) manually from `main`. Choose `preview` (the default) or `production`. Pushes and pull requests do not start this workflow.
 
 1. The workflow targets the existing `jcschrod/livelens` Next.js project by name. No Vercel ID variables are required. Keep **Deployment Protection → Vercel Authentication** enabled for all previews and leave Vercel system variables enabled. For another account, change the workflow’s `--scope` and `--project` flags together before deploying.
-2. In GitHub **Settings → Environments**, create `preview`, restrict deployments to the protected `main` branch and configure required reviewers. Add the settings below there. Repository-level Actions secrets and variables also work, but environment-scoped secrets can be restricted to approved deployments.
-3. Once the workflow is on the default branch, open **Actions → Deploy protected preview → Run workflow**, select `main` and approve the job. Open the resulting preview URL from the deployment step. After Vercel authentication, sign in as `demo` with the configured password.
+2. In GitHub **Settings → Environments**, use environments named `preview` and `production`. Restrict deployments to `main` and configure reviewers as appropriate. Add the settings below to the corresponding environment. Repository-level Actions secrets and variables also work, but environment-scoped secrets can be restricted to approved deployments.
+3. Open **Actions → Deploy LiveLens → Run workflow**, select `main` and the desired target, then run the workflow. Open the resulting preview URL or [production](https://livelens-beryl.vercel.app). Complete Vercel authentication if prompted, then sign in as `demo` with the configured password.
 
 | GitHub setting | Type | Value |
 | --- | --- | --- |
@@ -49,9 +49,9 @@ GitHub Actions is the source of the runtime settings. The owner starts [Deploy p
 | `DEMO_PASSWORD` | Secret | Long random passphrase for the demo account |
 | `VERCEL_TOKEN` | Secret | [Deployment token](https://vercel.com/account/tokens) scoped to the `jcschrod` team |
 
-Only the deployment step receives the four secrets. It passes the three app values by name as runtime variables to that preview. The token authenticates the CLI. You do not need to enter the app settings again in Vercel. Run the workflow again after rotation. Existing deployments retain their original settings, so retire old previews or revoke old credentials as needed.
+The deployment step checks all four secrets before publishing. It passes the three app values by name as runtime variables to the selected deployment. The token authenticates the CLI. You do not need to enter the app settings again in Vercel. Run the workflow again after rotation. Existing deployments retain their original settings, so retire old previews or revoke old credentials as needed.
 
-Never put credentials in plain variables or `NEXT_PUBLIC_*`. Paid routes are disabled for Vercel production. The app checks HTTP Basic credentials, the same-origin request and a signed browser session. Keep request bodies, credentials and model output out of logging, analytics and tracing.
+Never put credentials in plain variables or `NEXT_PUBLIC_*`. Both targets require HTTP Basic credentials and block access without a configured password. Paid requests also require a matching origin, a signed browser session and quota availability. The production verification step uses only `DEMO_PASSWORD` to check the login challenge, protected pages and API input validation on the fixed production domain in `scripts/check-production.mjs`. Its empty requests stop before database or provider calls. Keep request bodies, credentials and model output out of logging, analytics and tracing.
 
 ## Desk demo
 

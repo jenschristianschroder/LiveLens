@@ -1,20 +1,29 @@
-name: Deploy protected preview
+name: Deploy LiveLens
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Vercel deployment target
+        type: choice
+        default: preview
+        required: true
+        options:
+          - preview
+          - production
 
 permissions:
   contents: read
 
 concurrency:
-  group: livelens-preview
+  group: livelens-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
-  preview:
-    if: github.ref == 'refs/heads/main'
+  deploy:
+    if: github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'production')
     runs-on: ubuntu-latest
-    environment: preview
+    environment: ${{ inputs.target }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -28,6 +37,7 @@ jobs:
         run: npm install --global vercel@69.7.0
       - name: Deploy with server runtime secrets
         env:
+          DEPLOY_TARGET: ${{ inputs.target }}
           VERCEL_TELEMETRY_DISABLED: "1"
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -44,5 +54,15 @@ jobs:
             fi
           done
           if (( missing )); then exit 1; fi
-          vercel deploy --scope jcschrod --project livelens --yes --environment preview --force \
+          case "$DEPLOY_TARGET" in
+            preview) target=(--environment preview) ;;
+            production) target=(--prod) ;;
+            *) exit 1 ;;
+          esac
+          vercel deploy --scope jcschrod --project livelens --yes --force "${target[@]}" \
             --env OPENAI_API_KEY --env DATABASE_URL --env DEMO_PASSWORD
+      - name: Verify the production login and API configuration
+        if: inputs.target == 'production'
+        env:
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+        run: node scripts/check-production.mjs
