@@ -1,8 +1,13 @@
 import { openCamera, cameraError } from "./capture";
-import { cameraCrop, Tracker, type Track, type Detection } from "./detections";
+import { cameraCrop, inputSize, Tracker, type Track } from "./detections";
+import type { ScannerMessage } from "./scanner-worker";
 
 export type ScanState =
-  "Camera off" | "Starting camera" | "Loading scanner" | "Scanning";
+  | "Camera off"
+  | "Starting camera"
+  | `Loading ${number}%`
+  | "Starting scanner"
+  | "Scanning";
 export type Scan = {
   tracks: Track[];
   width: number;
@@ -10,8 +15,6 @@ export type Scan = {
   ms: number;
   hz: number;
 };
-type Result =
-  { type: "ready" | "error" } | { type: "result"; boxes: Detection[] };
 type UI = {
   state: (state: ScanState) => void;
   readout: (data: Scan | null) => void;
@@ -20,7 +23,9 @@ type UI = {
   switchable: (enabled: boolean) => void;
 };
 const engineError =
-  "The detector couldn’t load. Check your connection and try a current browser with WebAssembly and WebGL enabled.";
+  "The detector couldn’t load. Reload the page and start the scanner again.";
+const downloadStalled =
+  "Scanner download stalled. Check your connection and try again.";
 
 // Only one frame can be in flight. The incoming video remains independent
 // of inference speed, and the worker is disposed together with the camera.
@@ -54,11 +59,16 @@ export class Scanner {
     if (
       !navigator.mediaDevices?.getUserMedia ||
       !window.isSecureContext ||
-      !window.Worker ||
-      !window.createImageBitmap
+      !window.Worker
     ) {
       this.ui.notice(
         "Use a current browser with camera access on HTTPS or localhost.",
+      );
+      return;
+    }
+    if (!window.WebAssembly?.compileStreaming || !window.DecompressionStream) {
+      this.ui.notice(
+        "Scanner needs a current browser with WebAssembly and gzip support. Update your browser and try again.",
       );
       return;
     }
@@ -105,7 +115,7 @@ export class Scanner {
           if (elapsed >= 300000)
             this.stop("Five-minute limit reached. Start again when ready.");
         }, 500);
-        this.ui.state("Loading scanner");
+        this.ui.state("Loading 0%");
         this.load();
       } else if (this.ready) this.ui.state("Scanning");
       void navigator.mediaDevices
@@ -134,16 +144,34 @@ export class Scanner {
   private load() {
     const { signal } = this.session!;
     try {
-      const worker = new Worker("/scanner-worker.js");
+      const worker = new Worker("/scanner-runtime/scanner-worker.js");
       this.worker = worker;
-      this.deadline = window.setTimeout(() => this.stop(engineError), 45000);
+      this.deadline = window.setTimeout(
+        () => this.stop(downloadStalled),
+        15000,
+      );
       worker.onerror = worker.onmessageerror = () => {
         if (!signal.aborted) this.stop(engineError);
       };
-      worker.onmessage = ({ data }: MessageEvent<Result>) => {
+      worker.onmessage = ({ data }: MessageEvent<ScannerMessage>) => {
         if (signal.aborted) return;
         clearTimeout(this.deadline);
-        if (data.type === "ready") {
+        if (data.type === "loading") {
+          this.ui.state(`Loading ${data.percent}%`);
+          this.deadline = window.setTimeout(
+            () => this.stop(downloadStalled),
+            15000,
+          );
+        } else if (data.type === "starting") {
+          this.ui.state("Starting scanner");
+          this.deadline = window.setTimeout(
+            () =>
+              this.stop(
+                "Scanner startup stalled. Reload the page and try again.",
+              ),
+            15000,
+          );
+        } else if (data.type === "ready") {
           this.ready = true;
           this.ui.state("Scanning");
           this.frame = requestAnimationFrame(this.tick);
@@ -163,7 +191,7 @@ export class Scanner {
             ms: Math.round(now - this.sent),
             hz: this.hz,
           });
-        } else this.stop(engineError);
+        } else if (data.type === "error") this.stop(data.message);
       };
     } catch {
       this.stop(engineError);
@@ -188,10 +216,10 @@ export class Scanner {
     this.sent = performance.now();
     this.busy = true;
     this.pending = this.generation;
-    void this.capture(this.session.signal);
+    this.capture();
   };
 
-  private async capture(signal: AbortSignal) {
+  private capture() {
     try {
       const video = this.video,
         canvas = this.canvas;
@@ -201,31 +229,34 @@ export class Scanner {
         video.clientWidth,
         video.clientHeight,
       );
-      const scale = Math.min(1, 640 / Math.max(source.w, source.h));
-      const w = Math.max(1, Math.round(source.w * scale)),
-        h = Math.max(1, Math.round(source.h * scale));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      canvas
-        .getContext("2d", { alpha: false })!
-        .drawImage(video, source.x, source.y, source.w, source.h, 0, 0, w, h);
-      const frame = await createImageBitmap(canvas);
-      if (signal.aborted) {
-        frame.close();
-        return;
-      }
+      // Resize the exact visible crop to the detector's square RGB input.
+      // Boxes come back normalized to this crop, including after a rotation.
+      if (canvas.width !== inputSize) canvas.width = canvas.height = inputSize;
+      const context = canvas.getContext("2d", {
+        alpha: false,
+        willReadFrequently: true,
+      })!;
+      context.drawImage(
+        video,
+        source.x,
+        source.y,
+        source.w,
+        source.h,
+        0,
+        0,
+        inputSize,
+        inputSize,
+      );
+      const pixels = context.getImageData(0, 0, inputSize, inputSize).data;
       this.deadline = window.setTimeout(
         () => this.stop("Scanning stalled. Start the scanner again."),
         10000,
       );
-      this.worker!.postMessage({ frame, time: this.sent }, [frame]);
+      this.worker!.postMessage(pixels, [pixels.buffer]);
     } catch {
-      if (!signal.aborted)
-        this.stop(
-          "Couldn’t read this camera. Try a different camera or restart.",
-        );
+      this.stop(
+        "Couldn’t read this camera. Try a different camera or restart.",
+      );
     }
   }
 
