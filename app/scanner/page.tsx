@@ -62,7 +62,25 @@ export default function ScannerPage() {
       switchable: setSwitchable,
     });
     controller.current = instance;
+    // Only the installed app's launch URL requests the camera automatically.
+    // Consume it once so Stop, Back and a permission denial stay stopped.
+    const installed =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone;
+    const launch = requestAnimationFrame(() => {
+      const url = new URL(window.location.href);
+      if (
+        !installed ||
+        document.hidden ||
+        url.searchParams.get("launch") !== "home"
+      )
+        return;
+      url.searchParams.delete("launch");
+      window.history.replaceState(window.history.state, "", url);
+      instance.start();
+    });
     return () => {
+      cancelAnimationFrame(launch);
       document.removeEventListener("fullscreenchange", changed);
       instance.stop();
     };

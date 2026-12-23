@@ -4,6 +4,8 @@ Tell it what to watch for. The camera watches a scene, reports changes under the
 
 ## Fullscreen scanner
 
+**From the iPhone Home Screen** — Open [LiveLens Scanner](https://livelens-beryl.vercel.app/scanner?launch=home) in Safari. Choose **Share → Add to Home Screen**, enable **Open as Web App** if offered and tap **Add**. Replace any older shortcut that opens a browser tab. On a fresh launch, sign in if prompted and allow camera access. The installed app starts scanning as soon as the camera is available. If iOS resumes a paused session, tap **Start scanner** to restart it. The app still needs an internet connection to load.
+
 Choose **Scanner** from either mode or visit `/scanner`. Press **Start scanner** and allow camera access. The video fills the viewport, and the app requests browser fullscreen for the entire display where supported. The expand button toggles it. On devices without the Fullscreen API the browser may keep its own controls visible. The scanner uses the rear camera by default and offers a switch when multiple cameras are available.
 
 - Cyan brackets follow detected objects. Labels show class and model confidence. The settings button changes the minimum score and toggles the sweep. The default is 45%. A lower setting can pick up more objects and more false positives.
