@@ -677,8 +677,8 @@ body:has(.scanner) {
 }
 @media (max-height: 570px) {
   .scanner {
-    --top: 9px;
-    --base: 10px;
+    --top: max(9px, env(safe-area-inset-top));
+    --base: max(10px, env(safe-area-inset-bottom));
   }
   .scan-start {
     inset: 55px 8vw 42px;
