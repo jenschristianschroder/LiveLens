@@ -1,3 +1,4 @@
+export const inputSize = 320;
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Detection = Rect & { label: string; score: number };
 export type Track = Detection & { id: number; seen: number };
@@ -16,7 +17,7 @@ export function cameraCrop(
   return { x: (width - w) / 2, y: (height - h) / 2, w, h };
 }
 
-function overlap(a: Rect, b: Rect) {
+export function overlap(a: Rect, b: Rect) {
   const area =
     Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
     Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));

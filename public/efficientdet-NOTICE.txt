@@ -2,7 +2,12 @@ EfficientDet-Lite0 object detector, float16, version 1
 Unmodified TensorFlow Lite model distributed by Google MediaPipe.
 https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite
 https://www.kaggle.com/models/tensorflow/efficientdet
-Licensed under the Apache License, Version 2.0.
+Scanner runtime from LiteRT.js (@litertjs/core and @litertjs/wasm-utils)
+Copyright 2025 Google LLC
+https://github.com/google-ai-edge/LiteRT
+The JavaScript is bundled and the WebAssembly binary is gzip-compressed
+for delivery. The model and runtime are licensed under the Apache
+License, Version 2.0.
 
 
                                  Apache License

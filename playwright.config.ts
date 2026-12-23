@@ -11,12 +11,15 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3100",
     httpCredentials: { username: "demo", password: "test-only" },
-    launchOptions: {
-      executablePath: process.env.CHROMIUM_PATH,
-      args: [
-        "--use-fake-device-for-media-stream",
-        "--use-fake-ui-for-media-stream",
-      ],
-    },
+    browserName: process.env.WEBKIT_PATH ? "webkit" : "chromium",
+    launchOptions: process.env.WEBKIT_PATH
+      ? { executablePath: process.env.WEBKIT_PATH }
+      : {
+          executablePath: process.env.CHROMIUM_PATH,
+          args: [
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+          ],
+        },
   },
 });
